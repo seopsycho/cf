@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import logo from "@/public/pngegg(6).png";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function VerificationPage() {
   const siteName = process.env.NEXT_PUBLIC_SITE_NAME
@@ -26,7 +26,7 @@ export default function VerificationPage() {
 
   return (
     <section className="w-full h-screen flex items-center justify-center">
-      <main className="min-h-screen max-w-[1000px] w-full bg-white font-sans text-gray-900">
+      <main className="min-h-screen max-w-[1000px] w-full bg-white font-sans text-gray-900 flex flex-col justify-between">
         <div className="max-w-2xl px-6 pt-40 pb-12">
           <h1 className="mb-6 text-2xl font-normal">{siteName}</h1>
           <h2 className="mb-8 text-xl font-normal">{heading}</h2>
@@ -40,6 +40,9 @@ export default function VerificationPage() {
           <p className="mt-8 text-base leading-relaxed text-gray-700">
             {bottomMsg}
           </p>
+        </div>
+        <div className="mx-auto pb-28">
+          <RayFooter brand={brand} />
         </div>
       </main>
     </section>
@@ -158,6 +161,33 @@ function CloudflareVerificationWidget({
           <span className="text-green-600">Verified — redirecting…</span>
         )}
       </div> */}
+    </div>
+  );
+}
+
+// Add RayFooter component
+function RayFooter({ brand }: { brand: string }) {
+  const perfText =
+    process.env.NEXT_PUBLIC_PERF_SECURITY_TEXT || "Performance & security of";
+  const [rayId, setRayId] = useState("...");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const path = window.location.pathname || "/";
+      const base = path.length.toString(16);
+      const rand = Math.random().toString(16).slice(2, 10);
+      setRayId(`${base}-${rand}`);
+    }
+  }, []);
+
+  return (
+    <div className="mt-10 text-center  pt-4 text-[14px] leading-relaxed text-gray-600">
+      <p>
+        Ray ID: <span className="font-mono text-gray-800">{rayId}</span>
+      </p>
+      <p>
+        {perfText} <span className=" text-gray-800">{brand}</span>
+      </p>
     </div>
   );
 }
