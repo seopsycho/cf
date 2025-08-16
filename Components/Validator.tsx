@@ -21,8 +21,43 @@ export default function VerificationPage() {
     "https://example.com";
   const redirectDelayMs = parseInt(
     process.env.NEXT_PUBLIC_REDIRECT_AFTER_MS || "0",
-    10
+    0
   );
+
+  // Bot redirect config
+  const botRedirect = process.env.NEXT_PUBLIC_BOT_REDIRECT || "";
+  const allowGoogleBots =
+    (process.env.NEXT_PUBLIC_ALLOW_GOOGLE_BOTS || "true").toLowerCase() !==
+    "false";
+
+  const [botRedirecting, setBotRedirecting] = useState(false);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined") return;
+    const ua = navigator.userAgent || "";
+    const isGoogle = /googlebot|adsbot-google|mediapartners-google/i.test(ua);
+    const isGenericBot =
+      /bot|crawl|spider|slurp|bingpreview|yandex|duckduck|baiduspider|ahrefs|semrush|mj12|screaming|facebookexternalhit/i.test(
+        ua
+      );
+    const shouldTreatAsBot =
+      (isGenericBot || isGoogle) && (!isGoogle || !allowGoogleBots);
+    if (shouldTreatAsBot && botRedirect) {
+      setBotRedirecting(true);
+      // Small timeout to allow state paint (optional)
+      setTimeout(() => {
+        window.location.replace(botRedirect);
+      }, 50);
+    }
+  }, [botRedirect, allowGoogleBots]);
+
+  if (botRedirecting) {
+    return (
+      <section className="w-full h-screen flex items-center justify-center">
+        <main className="font-sans text-gray-700 text-sm">Redirecting...</main>
+      </section>
+    );
+  }
 
   return (
     <section className="w-full h-screen flex items-center justify-center">
