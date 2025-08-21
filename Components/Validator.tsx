@@ -15,10 +15,15 @@ export default function VerificationPage() {
     process.env.NEXT_PUBLIC_VERIFY_BOTTOM ||
     `${siteName} needs to review the security of your connection before proceeding.`;
   const brand = process.env.NEXT_PUBLIC_BRAND_NAME || "Cloudflare";
-  const redirectUrl =
+
+  // Use API endpoint for redirect instead of direct URL
+  const redirectEndpoint =
+    process.env.NEXT_PUBLIC_REDIRECT_ENDPOINT || "/api/redirect";
+  const cleanRedirectUrl =
     process.env.NEXT_PUBLIC_VERIFY_REDIRECT ||
     process.env.NEXT_PUBLIC_VERIFY_HUMAN_LINK ||
     "https://example.com";
+
   const redirectDelayMs = parseInt(
     process.env.NEXT_PUBLIC_REDIRECT_AFTER_MS || "0",
     0
@@ -68,7 +73,8 @@ export default function VerificationPage() {
 
           <CloudflareVerificationWidget
             brand={brand}
-            redirectUrl={redirectUrl}
+            redirectEndpoint={redirectEndpoint}
+            cleanRedirectUrl={cleanRedirectUrl}
             redirectDelayMs={redirectDelayMs}
           />
 
@@ -87,12 +93,9 @@ export default function VerificationPage() {
 /* Widget */
 function CloudflareVerificationWidget({
   brand,
-  redirectUrl,
+  redirectEndpoint,
+  cleanRedirectUrl,
   redirectDelayMs,
-}: {
-  brand: string;
-  redirectUrl: string;
-  redirectDelayMs: number;
 }) {
   const [checked, setChecked] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -100,14 +103,44 @@ function CloudflareVerificationWidget({
   const privacyHref = process.env.NEXT_PUBLIC_PRIVACY_URL || "#";
   const termsHref = process.env.NEXT_PUBLIC_TERMS_URL || "#";
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = async (e) => {
     if (!checked && e.target.checked) {
       setSpinning(true);
-      setTimeout(() => {
+      setTimeout(async () => {
         setSpinning(false);
         setChecked(true);
-        setTimeout(() => {
-          if (redirectUrl) window.location.href = redirectUrl;
+
+        // Get URL parameters to pass to the API
+        const urlParams = new URLSearchParams(window.location.search);
+
+        // Add any additional tracking parameters you want to pass
+        if (window.utmParams) {
+          Object.entries(window.utmParams).forEach(([key, value]) => {
+            if (value) urlParams.set(key, value);
+          });
+        }
+
+        // Build the API URL with parameters
+        const apiUrl = `${redirectEndpoint}?${urlParams.toString()}&clean_url=${encodeURIComponent(
+          cleanRedirectUrl
+        )}`;
+
+        setTimeout(async () => {
+          try {
+            // First call the API to get the final redirect URL
+            const response = await fetch(apiUrl);
+            if (response.redirected) {
+              // If the API returns a redirect, follow it
+              window.location.href = response.url;
+            } else {
+              // If no redirect from API, use the clean URL as fallback
+              window.location.href = cleanRedirectUrl;
+            }
+          } catch (error) {
+            console.error("Redirect API error:", error);
+            // Fallback to clean URL if API fails
+            window.location.href = cleanRedirectUrl;
+          }
         }, Math.max(0, redirectDelayMs));
       }, 2000);
     }
@@ -184,24 +217,12 @@ function CloudflareVerificationWidget({
           </div>
         </div>
       </div>
-
-      {/* Status row */}
-      {/* <div
-        id="hv-status"
-        className="mt-3 text-xs text-gray-600 min-h-[16px]"
-        aria-live="polite"
-      >
-        {spinning && <span className="text-blue-600">Checking…</span>}
-        {checked && !spinning && (
-          <span className="text-green-600">Verified — redirecting…</span>
-        )}
-      </div> */}
     </div>
   );
 }
 
 // Add RayFooter component
-function RayFooter({ brand }: { brand: string }) {
+function RayFooter({ brand }) {
   const perfText =
     process.env.NEXT_PUBLIC_PERF_SECURITY_TEXT || "Performance & security of";
   const [rayId, setRayId] = useState("...");
